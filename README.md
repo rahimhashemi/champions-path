@@ -7,7 +7,7 @@
 Reproducible Monte Carlo forecasts for the UEFA Champions League and Europa
 League league phases and their complete knockout paths.
 
-| Competition | Snapshot | Model status | Included report |
+| Competition | Snapshot | Match-model validation | Included report |
 |---|---|---|---|
 | Champions League (`ucl`) | 2026/27 after Matchday 5 | Backtested `v5-bayesian` | [`reports/forecast.md`](reports/forecast.md) |
 | Europa League (`uel`) | 2026/27 after Matchday 5 | Provisional UEL adapter | [`reports/europa_forecast.md`](reports/europa_forecast.md) |
@@ -18,7 +18,11 @@ tournament engine with an independent schedule, results, preseason-strength
 snapshot and UEFA coefficients. Its match-layer parameters remain provisional
 until a dedicated UEL backtest is added.
 
+**Explore the evidence:** [backtest report](reports/backtest.md) · [machine-readable metrics](reports/backtest.json) · [reliability plot](reports/calibration.svg). The committed forecasts are dated snapshots, not a live results feed.
+
 ## Quick start
+
+From the repository root, using Python 3.11 or newer (see [Installation](#installation)):
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -36,7 +40,9 @@ For all 36 teams the simulation estimates expected league-phase points and the
 probability of each league and knockout outcome, from a top-eight finish through
 to winning the competition. Percentages are Monte Carlo estimates rather than
 certainties. A displayed `0.0%` can represent a non-zero probability below the
-reporting precision.
+reporting precision. A fixed seed makes repeated runs reproducible with the same
+code, inputs and dependency environment. More simulations reduce Monte Carlo
+sampling error, not errors in the model or input data.
 
 ## Model architecture
 
@@ -91,9 +97,25 @@ tie-break inputs are not fully represented by the score-only model.
 | Calibrated model | 144 | 0.9667 | 0.1899 | 55.6% |
 
 Against raw Elo on the untouched 2025/26 season, the calibrated model improves
-log loss by 3.2% and Brier score by 4.3%. The repository also reports paired
-matchday-bootstrap intervals and a rolling-origin selection result instead of
-presenting point estimates alone.
+log loss by 3.2% and Brier score by 4.3%. The [backtest report](reports/backtest.md) also includes rolling-origin selection
+on the training season and paired matchday-bootstrap intervals on the validation
+season.
+
+| Calibrated minus raw Elo | Delta | 95% bootstrap interval |
+|---|---:|---:|
+| Log loss | -0.0323 | [-0.0597, -0.0080] |
+| Brier score | -0.0087 | [-0.0150, -0.0030] |
+
+Negative differences favour the calibrated model. These intervals are based on
+resampling only eight validation matchdays, so they should not be treated as
+strong evidence of generalisation across future seasons or competitions.
+
+**Validation scope:** the backtest evaluates three-way match outcome probabilities
+(home win, draw, away win). It does not independently validate the current-season
+Bayesian power blend, full tournament advancement probabilities or champion
+forecasts. The Brier score here is averaged over the three outcome classes.
+For the uniform baseline, tied probabilities select the first outcome (home win)
+for accuracy; the reported 49.3% is not evidence of predictive discrimination.
 
 Accuracy is included for readability, but parameter selection uses proper
 probabilistic scoring rules rather than accuracy.
@@ -193,6 +215,8 @@ league from silently biasing the tournament forecast.
 python -m pytest -q
 ```
 
+[CI](https://github.com/rahimhashemi/champions-path/actions/workflows/ci.yml)
+runs the pytest suite on Python 3.12 for pushes and pull requests.
 Tests cover complete UCL and UEL snapshots, probability partitions,
 deterministic backtesting, all 36 teams in each competition, monotonic
 knockout-stage reach and total championship probability mass.
@@ -230,7 +254,9 @@ upstream page changes.
   incomplete team coverage.
 - Injury, suspension and expected-lineup data are not yet included.
 - Preseason ratings are model inputs rather than outputs of this repository.
-- Only two completed seasons exist under the 36-team league-phase format.
+- The bundled backtest uses two completed UCL league-phase seasons: one for
+  parameter selection and one for out-of-sample evaluation. It does not establish
+  calibration of full tournament forecasts.
 - Europa League currently reuses the UCL-calibrated match layer; its tournament
   results are useful model estimates but not yet independently backtested.
 - Bayesian blend variance assumptions are documented heuristics until more
